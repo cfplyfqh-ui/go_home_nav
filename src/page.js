@@ -211,9 +211,8 @@ export function generateHtml(config, path, params) {
 		.status-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 4px var(--status-glow); }
 		.summary-badge.error .status-dot { box-shadow: 0 0 0 4px var(--error-glow); }
 		.url-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
-		.url-item { background: var(--item-bg); padding: 14px 16px; border-radius: 8px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; border: 1px solid var(--item-border); }
-		.url-item.is-openable { cursor: pointer; }
-		.url-item.is-openable:hover { background: var(--item-hover-bg); transform: translateY(-2px); box-shadow: var(--item-hover-shadow); }
+		.url-item { background: var(--item-bg); padding: 14px 16px; border-radius: 8px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; border: 1px solid var(--item-border); cursor: pointer; }
+		.url-item:hover { background: var(--item-hover-bg); transform: translateY(-2px); box-shadow: var(--item-hover-shadow); }
 		.url-item.fastest { background: var(--fastest-bg); border-color: var(--fastest-border); box-shadow: 0 8px 20px var(--fastest-shadow); }
 		.url-info { position: relative; min-width: 0; padding-left: 20px; }
 		.url-info::before { content: ''; position: absolute; top: 8px; left: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-color); box-shadow: 0 0 0 4px var(--url-dot-glow); }
@@ -279,7 +278,7 @@ export function generateHtml(config, path, params) {
 			</div>
 		</div>
 		<ul class="url-list" id="urlList"></ul>
-		<p class="hint">测速在你的浏览器里进行。全部失败时会自动再测，最多 5 次。点已经测通的线路可以马上打开。</p>
+		<p class="hint">点线路卡片会在新窗口打开该网址，测速失败时也可以直接点。</p>
 		<div class="footer">${config.BEIAN || ''}</div>
 	</div>
 	${boot.inAppGuide ? `<div class="browser-guide" id="browserGuide" hidden>
@@ -357,6 +356,8 @@ function clientScript(boot) {
 			const item = document.createElement('li');
 			item.className = 'url-item';
 			item.id = 'item-' + index;
+			item.setAttribute('role', 'link');
+			item.tabIndex = 0;
 			const info = document.createElement('span');
 			info.className = 'url-info';
 			const line = document.createElement('span');
@@ -376,8 +377,15 @@ function clientScript(boot) {
 			info.appendChild(host);
 			item.appendChild(info);
 			item.appendChild(latency);
-			item.addEventListener('click', function () {
-				if (item.dataset.ok === '1') go(targetOf(route.url));
+			function openRoute() {
+				const target = targetOf(route.url);
+				window.open(target, '_blank', 'noopener,noreferrer');
+			}
+			item.addEventListener('click', openRoute);
+			item.addEventListener('keydown', function (event) {
+				if (event.key !== 'Enter' && event.key !== ' ') return;
+				event.preventDefault();
+				openRoute();
 			});
 			list.appendChild(item);
 		});
@@ -398,7 +406,6 @@ function clientScript(boot) {
 				return;
 			}
 			item.dataset.ok = '1';
-			item.classList.add('is-openable');
 			el.textContent = formatLatency(result.latency);
 			if (result.latency <= 1000) el.classList.add('latency-good');
 			else if (result.latency <= 2000) el.classList.add('latency-fair');
@@ -439,25 +446,42 @@ function clientScript(boot) {
 			setTimeout(function () { go(targetOf(route.url)); }, boot.jumpDelay);
 		}
 
-		async function checkRoute(url) {
+		function checkRoute(url) {
 			const start = Date.now();
+			let settled = false;
+			let pending = 2;
 			const controller = new AbortController();
-			const timeoutId = setTimeout(function () { controller.abort(); }, boot.checkTimeout);
-			try {
-				await fetch(url, {
-					method: 'GET',
-					mode: 'no-cors',
-					signal: controller.signal,
-					cache: 'no-store',
-					redirect: 'follow'
-				});
-				clearTimeout(timeoutId);
-				return { latency: Date.now() - start, ok: true };
-			} catch (error) {
-				clearTimeout(timeoutId);
-				const timeout = error && error.name === 'AbortError';
-				return { latency: timeout ? boot.checkTimeout : 9999, ok: false, reason: timeout ? 'timeout' : 'fail' };
-			}
+			return new Promise(function (resolve) {
+				const timeoutId = setTimeout(function () {
+					finish({ latency: boot.checkTimeout, ok: false, reason: 'timeout' });
+				}, boot.checkTimeout);
+				function finish(result) {
+					if (settled) return;
+					settled = true;
+					clearTimeout(timeoutId);
+					controller.abort();
+					resolve(result);
+				}
+				function fail(error) {
+					if (settled || (error && error.name === 'AbortError')) return;
+					pending -= 1;
+					if (pending === 0) finish({ latency: 9999, ok: false, reason: 'fail' });
+				}
+				function attempt(redirectMode) {
+					fetch(url, {
+						method: 'GET',
+						mode: 'no-cors',
+						redirect: redirectMode,
+						cache: 'no-store',
+						signal: controller.signal
+					}).then(function () {
+						finish({ latency: Date.now() - start, ok: true });
+					}).catch(fail);
+				}
+				// 这些线路会立刻跳到随机子域名。只等第一条响应更不容易在手机上被整段跳转拖死；跟着跳转再试一次，两种里先成功的算可用。
+				attempt('manual');
+				attempt('follow');
+			});
 		}
 
 		function resetRows() {
@@ -465,7 +489,7 @@ function clientScript(boot) {
 				const item = document.getElementById('item-' + index);
 				const el = document.getElementById('latency-' + index);
 				delete item.dataset.ok;
-				item.classList.remove('is-openable', 'fastest');
+				item.classList.remove('fastest');
 				const tag = item.querySelector('.pick-tag');
 				if (tag) tag.remove();
 				el.className = 'url-latency latency-checking';

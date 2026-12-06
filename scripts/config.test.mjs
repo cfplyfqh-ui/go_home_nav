@@ -141,6 +141,9 @@ test('未配置线路时首页说明为空，默认策略是首个可用', async
 	assert.match(ready, /首个可用/);
 	assert.match(ready, /id="countdown"/);
 	assert.match(ready, /method: 'GET'/);
+	assert.match(ready, /attempt\('manual'\)/);
+	assert.match(ready, /attempt\('follow'\)/);
+	assert.match(ready, /window\.open\(target, '_blank', 'noopener,noreferrer'\)/);
 	assert.doesNotMatch(ready, /method: 'HEAD'/);
 	assert.match(ready, /const maxAttempts = 5/);
 	assert.doesNotMatch(ready, /仍在当前页面继续/);
