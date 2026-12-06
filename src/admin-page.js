@@ -39,6 +39,8 @@ function layout(title, body, bodyClass = '') {
 		input[type="text"], input[type="url"], input[type="password"], input[type="number"], textarea { width: 100%; border: 1px solid var(--line); background: transparent; color: inherit; border-radius: 8px; padding: 10px 12px; }
 		textarea { min-height: 88px; resize: vertical; }
 		.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+		.field { margin-top: 14px; }
+		.field + .grid { margin-top: 14px; }
 		.choice, .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 500; border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
 		.choice small, .check span, .note { color: var(--muted); font-weight: 400; line-height: 1.55; }
 		.choices { display: grid; gap: 10px; }
@@ -153,9 +155,9 @@ function appHtml(adminPath, config, kv) {
 		<h2>外部浏览器</h2>
 		<label class="check">
 			<input type="checkbox" id="inAppGuide">
-			<span>微信或 QQ 内打开时，提示改用 Chrome、Firefox 或 Opera，并提供一键复制网址。内置浏览器里先不自动跳转。</span>
+			<span>微信或 QQ 内打开时，只显示外部浏览器提示和复制网址，不能在内置浏览器里继续测速。</span>
 		</label>
-		<label>提示中显示并复制的网址<input id="externalUrl" type="url" placeholder="https://cfdl.cc"></label>
+		<label class="field">提示中显示并复制的网址<input id="externalUrl" type="url" placeholder="https://cfdl.cc"></label>
 		<div class="grid">
 			<label>跳转延迟（毫秒）<input id="jumpDelay" type="number" min="0" max="30000" step="100"></label>
 			<label>单条测速超时（毫秒）<input id="checkTimeout" type="number" min="800" max="10000" step="100"></label>

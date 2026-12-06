@@ -142,6 +142,9 @@ test('未配置线路时首页说明为空，默认策略是首个可用', async
 	assert.match(ready, /id="countdown"/);
 	assert.match(ready, /method: 'GET'/);
 	assert.doesNotMatch(ready, /method: 'HEAD'/);
+	assert.match(ready, /const maxAttempts = 5/);
+	assert.doesNotMatch(ready, /仍在当前页面继续/);
+	assert.match(ready, /viewBox="0 0 48 48"/);
 	assert.match(ready, /Math\.ceil\(remain \/ 1000\)/);
 	assert.match(ready, /id="browserGuide"/);
 	assert.match(ready, /https:\/\/cfdl\.cc/);
