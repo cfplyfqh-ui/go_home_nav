@@ -395,7 +395,7 @@ function clientScript(boot) {
 			const timeoutId = setTimeout(function () { controller.abort(); }, boot.checkTimeout);
 			try {
 				await fetch(url, {
-					method: 'HEAD',
+					method: 'GET',
 					mode: 'no-cors',
 					signal: controller.signal,
 					cache: 'no-store',

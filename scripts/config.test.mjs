@@ -140,6 +140,8 @@ test('未配置线路时首页说明为空，默认策略是首个可用', async
 	assert.match(ready, /正在寻找首个可用线路/);
 	assert.match(ready, /首个可用/);
 	assert.match(ready, /id="countdown"/);
+	assert.match(ready, /method: 'GET'/);
+	assert.doesNotMatch(ready, /method: 'HEAD'/);
 	assert.match(ready, /Math\.ceil\(remain \/ 1000\)/);
 });
 
