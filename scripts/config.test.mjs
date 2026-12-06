@@ -188,6 +188,7 @@ test('后台登录后可以改成择优，刷新首页会等待全部线路', as
 	assert.match(adminHtml, /全部测完后择优/);
 	assert.match(adminHtml, /跳转时带上当前访问路径/);
 	assert.match(adminHtml, /id="inAppGuide"/);
+	assert.match(adminHtml, /id="hint"/);
 	assert.match(adminHtml, /https:\/\/cfdl\.cc/);
 	assert.match(adminHtml, /id="icoFile"/);
 	assert.match(adminHtml, /id="pngFile"/);
@@ -333,6 +334,16 @@ test('微信提示默认打开，非法外部网址会被拒绝', () => {
 	const config = normalizeConfig({ routes: [{ url: 'https://a.example', name: '主线路' }] });
 	assert.equal(config.INAPP_GUIDE, true);
 	assert.equal(config.EXTERNAL_URL, 'https://cfdl.cc');
+	assert.equal(config.HINT, '点线路卡片会在新窗口打开该网址，测速失败时也可以直接点。');
+	const hinted = generateHtml(normalizeConfig({
+		HINT: '<b>自定义提示</b>',
+		routes: [{ url: 'https://a.example', name: '主线路' }]
+	}), '/', '');
+	assert.match(hinted, /&lt;b&gt;自定义提示&lt;\/b&gt;/);
+	assert.equal(generateHtml(normalizeConfig({
+		HINT: '',
+		routes: [{ url: 'https://a.example', name: '主线路' }]
+	}), '/', '').includes('class="hint"'), false);
 	const saved = validateConfigInput({
 		INAPP_GUIDE: false,
 		EXTERNAL_URL: 'https://cfdl.cc/',

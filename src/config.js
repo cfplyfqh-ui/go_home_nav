@@ -15,7 +15,8 @@ export const DEFAULT_CONFIG = {
 	TITLE: '智能线路',
 	NAME: '线路导航',
 	INAPP_GUIDE: true,
-	EXTERNAL_URL: 'https://cfdl.cc'
+	EXTERNAL_URL: 'https://cfdl.cc',
+	HINT: '点线路卡片会在新窗口打开该网址，测速失败时也可以直接点。'
 };
 
 const LIMITS = {
@@ -25,6 +26,7 @@ const LIMITS = {
 	title: 80,
 	siteName: 40,
 	beian: 2000,
+	hint: 200,
 	ads: 4000,
 	jumpDelay: [0, 30000],
 	checkTimeout: [800, 10000]
@@ -131,7 +133,8 @@ export function configFromEnv(env = {}) {
 		TITLE: readEnv(env, 'TITLE', DEFAULT_CONFIG.TITLE),
 		NAME: readEnv(env, 'NAME', DEFAULT_CONFIG.NAME),
 		INAPP_GUIDE: readEnv(env, 'INAPP_GUIDE', DEFAULT_CONFIG.INAPP_GUIDE),
-		EXTERNAL_URL: readEnv(env, 'EXTERNAL_URL', DEFAULT_CONFIG.EXTERNAL_URL)
+		EXTERNAL_URL: readEnv(env, 'EXTERNAL_URL', DEFAULT_CONFIG.EXTERNAL_URL),
+		HINT: readEnv(env, 'HINT', DEFAULT_CONFIG.HINT)
 	}, { fallbackRoutes: false });
 }
 
@@ -220,7 +223,8 @@ export function normalizeConfig(input = {}, options = {}) {
 		TITLE: cleanText(source.TITLE, LIMITS.title) || DEFAULT_CONFIG.TITLE,
 		NAME: cleanText(source.NAME, LIMITS.siteName) || DEFAULT_CONFIG.NAME,
 		INAPP_GUIDE: readBool(source.INAPP_GUIDE, DEFAULT_CONFIG.INAPP_GUIDE),
-		EXTERNAL_URL: externalUrl(source.EXTERNAL_URL)
+		EXTERNAL_URL: externalUrl(source.EXTERNAL_URL),
+		HINT: source.HINT == null ? DEFAULT_CONFIG.HINT : cleanText(source.HINT, LIMITS.hint)
 	};
 
 	if (!config.URLS.length && options.fallbackRoutes) {
@@ -247,7 +251,8 @@ export function storedConfig(config) {
 		TITLE: config.TITLE,
 		NAME: config.NAME,
 		INAPP_GUIDE: config.INAPP_GUIDE,
-		EXTERNAL_URL: config.EXTERNAL_URL
+		EXTERNAL_URL: config.EXTERNAL_URL,
+		HINT: config.HINT
 	};
 }
 

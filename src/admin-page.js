@@ -124,6 +124,7 @@ function appHtml(adminPath, config, kv) {
 			beian: config.BEIAN,
 			inAppGuide: config.INAPP_GUIDE !== false,
 			externalUrl: config.EXTERNAL_URL || 'https://cfdl.cc',
+			hint: config.HINT == null ? '点线路卡片会在新窗口打开该网址，测速失败时也可以直接点。' : config.HINT,
 			ico: config.ICO,
 			png: config.PNG,
 			images: config.IMG || [],
@@ -168,6 +169,7 @@ function appHtml(adminPath, config, kv) {
 		<div id="routes"></div>
 		<div class="actions"><button type="button" class="secondary" id="addRoute">添加线路</button></div>
 		<h2>页面</h2>
+		<label class="field">首页底部提示<input id="hint" type="text" maxlength="200"></label>
 		<div class="grid">
 			<div class="asset">
 				<span class="asset-label">图标</span>
@@ -224,6 +226,7 @@ function appHtml(adminPath, config, kv) {
 			document.getElementById('keepPath').checked = Boolean(boot.config.keepPath);
 			document.getElementById('inAppGuide').checked = boot.config.inAppGuide !== false;
 			document.getElementById('externalUrl').value = boot.config.externalUrl || 'https://cfdl.cc';
+			document.getElementById('hint').value = boot.config.hint == null ? '' : boot.config.hint;
 			document.getElementById('jumpDelay').value = boot.config.jumpDelay;
 			document.getElementById('checkTimeout').value = boot.config.checkTimeout;
 			document.getElementById('siteName').value = boot.config.name || '';
@@ -376,6 +379,7 @@ function appHtml(adminPath, config, kv) {
 					KEEP_PATH: document.getElementById('keepPath').checked,
 					INAPP_GUIDE: document.getElementById('inAppGuide').checked,
 					EXTERNAL_URL: document.getElementById('externalUrl').value,
+					HINT: document.getElementById('hint').value,
 					JUMP_DELAY: Number(document.getElementById('jumpDelay').value),
 					CHECK_TIMEOUT: Number(document.getElementById('checkTimeout').value),
 					NAME: document.getElementById('siteName').value,

@@ -278,7 +278,7 @@ export function generateHtml(config, path, params) {
 			</div>
 		</div>
 		<ul class="url-list" id="urlList"></ul>
-		<p class="hint">点线路卡片会在新窗口打开该网址，测速失败时也可以直接点。</p>
+		${config.HINT ? `<p class="hint">${escapeHtml(config.HINT)}</p>` : ''}
 		<div class="footer">${config.BEIAN || ''}</div>
 	</div>
 	${boot.inAppGuide ? `<div class="browser-guide" id="browserGuide" hidden>
