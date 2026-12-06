@@ -143,6 +143,15 @@ test('未配置线路时首页说明为空，默认策略是首个可用', async
 	assert.match(ready, /method: 'GET'/);
 	assert.doesNotMatch(ready, /method: 'HEAD'/);
 	assert.match(ready, /Math\.ceil\(remain \/ 1000\)/);
+	assert.match(ready, /id="browserGuide"/);
+	assert.match(ready, /https:\/\/cfdl\.cc/);
+	assert.match(ready, /"inAppGuide":true/);
+	const quiet = generateHtml(normalizeConfig({
+		INAPP_GUIDE: false,
+		routes: [{ url: 'https://a.example', name: '主线路' }]
+	}), '/', '');
+	assert.doesNotMatch(quiet, /id="browserGuide"/);
+	assert.match(quiet, /"inAppGuide":false/);
 });
 
 test('后台登录后可以改成择优，刷新首页会等待全部线路', async () => {
@@ -172,6 +181,8 @@ test('后台登录后可以改成择优，刷新首页会等待全部线路', as
 	assert.match(adminHtml, /首个可用即跳转/);
 	assert.match(adminHtml, /全部测完后择优/);
 	assert.match(adminHtml, /跳转时带上当前访问路径/);
+	assert.match(adminHtml, /id="inAppGuide"/);
+	assert.match(adminHtml, /https:\/\/cfdl\.cc/);
 	assert.match(adminHtml, /id="icoFile"/);
 	assert.match(adminHtml, /id="pngFile"/);
 	assert.match(adminHtml, /id="save"/);
@@ -310,6 +321,24 @@ test('图标和 Logo 接受图片数据，并作为站点图标返回', async ()
 		PNG: 'data:text/html;base64,PGh0bWw+'
 	});
 	assert.equal(rejected.ok, false);
+});
+
+test('微信提示默认打开，非法外部网址会被拒绝', () => {
+	const config = normalizeConfig({ routes: [{ url: 'https://a.example', name: '主线路' }] });
+	assert.equal(config.INAPP_GUIDE, true);
+	assert.equal(config.EXTERNAL_URL, 'https://cfdl.cc');
+	const saved = validateConfigInput({
+		INAPP_GUIDE: false,
+		EXTERNAL_URL: 'https://cfdl.cc/',
+		routes: [{ url: 'https://a.example', name: '主线路' }]
+	});
+	assert.equal(saved.ok, true);
+	assert.equal(saved.config.INAPP_GUIDE, false);
+	assert.equal(saved.config.EXTERNAL_URL, 'https://cfdl.cc');
+	assert.equal(validateConfigInput({
+		EXTERNAL_URL: 'javascript:alert(1)',
+		routes: [{ url: 'https://a.example' }]
+	}).ok, false);
 });
 
 test('页面脚本不会被线路名称提前截断', () => {

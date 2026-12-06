@@ -13,7 +13,9 @@ export const DEFAULT_CONFIG = {
 	IMG: [],
 	BEIAN: '由 <a href="https://github.com/yyhhkya/Blog-CDN-Gateway" target="_blank" rel="noopener noreferrer">Blog-CDN-Gateway</a> 改版',
 	TITLE: '智能线路',
-	NAME: '线路导航'
+	NAME: '线路导航',
+	INAPP_GUIDE: true,
+	EXTERNAL_URL: 'https://cfdl.cc'
 };
 
 const LIMITS = {
@@ -127,7 +129,9 @@ export function configFromEnv(env = {}) {
 		IMG: readEnv(env, 'IMG', DEFAULT_CONFIG.IMG),
 		BEIAN: readEnv(env, 'BEIAN', DEFAULT_CONFIG.BEIAN),
 		TITLE: readEnv(env, 'TITLE', DEFAULT_CONFIG.TITLE),
-		NAME: readEnv(env, 'NAME', DEFAULT_CONFIG.NAME)
+		NAME: readEnv(env, 'NAME', DEFAULT_CONFIG.NAME),
+		INAPP_GUIDE: readEnv(env, 'INAPP_GUIDE', DEFAULT_CONFIG.INAPP_GUIDE),
+		EXTERNAL_URL: readEnv(env, 'EXTERNAL_URL', DEFAULT_CONFIG.EXTERNAL_URL)
 	}, { fallbackRoutes: false });
 }
 
@@ -178,6 +182,9 @@ export function validateConfigInput(input) {
 	if (source.BOT_PROXY != null && String(source.BOT_PROXY).trim() && !isHttpUrl(source.BOT_PROXY)) {
 		errors.push('爬虫反代需要 http 或 https 地址');
 	}
+	if (source.EXTERNAL_URL != null && String(source.EXTERNAL_URL).trim() && !isHttpUrl(source.EXTERNAL_URL)) {
+		errors.push('外部打开网址需要 http 或 https 地址');
+	}
 	readList(source.IMG, LIMITS.images).forEach((url, index) => {
 		if (!isHttpUrl(url)) errors.push(`第 ${index + 1} 张背景图需要 http 或 https 地址`);
 	});
@@ -211,7 +218,9 @@ export function normalizeConfig(input = {}, options = {}) {
 		IMG: images,
 		BEIAN: sanitizeFooter(source.BEIAN == null ? DEFAULT_CONFIG.BEIAN : source.BEIAN),
 		TITLE: cleanText(source.TITLE, LIMITS.title) || DEFAULT_CONFIG.TITLE,
-		NAME: cleanText(source.NAME, LIMITS.siteName) || DEFAULT_CONFIG.NAME
+		NAME: cleanText(source.NAME, LIMITS.siteName) || DEFAULT_CONFIG.NAME,
+		INAPP_GUIDE: readBool(source.INAPP_GUIDE, DEFAULT_CONFIG.INAPP_GUIDE),
+		EXTERNAL_URL: externalUrl(source.EXTERNAL_URL)
 	};
 
 	if (!config.URLS.length && options.fallbackRoutes) {
@@ -236,7 +245,9 @@ export function storedConfig(config) {
 		IMG: config.IMG,
 		BEIAN: config.BEIAN,
 		TITLE: config.TITLE,
-		NAME: config.NAME
+		NAME: config.NAME,
+		INAPP_GUIDE: config.INAPP_GUIDE,
+		EXTERNAL_URL: config.EXTERNAL_URL
 	};
 }
 
@@ -311,6 +322,12 @@ function inRange(value, min, max) {
 
 function cleanText(value, max) {
 	return String(value || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, max);
+}
+
+function externalUrl(value) {
+	const text = String(value || '').trim();
+	if (!text || !isHttpUrl(text)) return DEFAULT_CONFIG.EXTERNAL_URL;
+	return stripTrailingSlash(text);
 }
 
 function iconValue(value) {

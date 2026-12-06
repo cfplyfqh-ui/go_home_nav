@@ -120,6 +120,8 @@ function appHtml(adminPath, config, kv) {
 			name: config.NAME,
 			title: config.TITLE,
 			beian: config.BEIAN,
+			inAppGuide: config.INAPP_GUIDE !== false,
+			externalUrl: config.EXTERNAL_URL || 'https://cfdl.cc',
 			ico: config.ICO,
 			png: config.PNG,
 			images: config.IMG || [],
@@ -148,6 +150,12 @@ function appHtml(adminPath, config, kv) {
 			<input type="checkbox" id="keepPath">
 			<span>跳转时带上当前访问路径。博客镜像要打开同一篇文章时保持打开；发布页只进入固定网址时关掉。</span>
 		</label>
+		<h2>外部浏览器</h2>
+		<label class="check">
+			<input type="checkbox" id="inAppGuide">
+			<span>微信或 QQ 内打开时，提示改用 Chrome、Firefox 或 Opera，并提供一键复制网址。内置浏览器里先不自动跳转。</span>
+		</label>
+		<label>提示中显示并复制的网址<input id="externalUrl" type="url" placeholder="https://cfdl.cc"></label>
 		<div class="grid">
 			<label>跳转延迟（毫秒）<input id="jumpDelay" type="number" min="0" max="30000" step="100"></label>
 			<label>单条测速超时（毫秒）<input id="checkTimeout" type="number" min="800" max="10000" step="100"></label>
@@ -212,6 +220,8 @@ function appHtml(adminPath, config, kv) {
 			}
 			document.querySelector('input[name="routeMode"][value="' + (boot.config.routeMode === 'best' ? 'best' : 'first') + '"]').checked = true;
 			document.getElementById('keepPath').checked = Boolean(boot.config.keepPath);
+			document.getElementById('inAppGuide').checked = boot.config.inAppGuide !== false;
+			document.getElementById('externalUrl').value = boot.config.externalUrl || 'https://cfdl.cc';
 			document.getElementById('jumpDelay').value = boot.config.jumpDelay;
 			document.getElementById('checkTimeout').value = boot.config.checkTimeout;
 			document.getElementById('siteName').value = boot.config.name || '';
@@ -362,6 +372,8 @@ function appHtml(adminPath, config, kv) {
 				const payload = {
 					ROUTE_MODE: mode ? mode.value : 'first',
 					KEEP_PATH: document.getElementById('keepPath').checked,
+					INAPP_GUIDE: document.getElementById('inAppGuide').checked,
+					EXTERNAL_URL: document.getElementById('externalUrl').value,
 					JUMP_DELAY: Number(document.getElementById('jumpDelay').value),
 					CHECK_TIMEOUT: Number(document.getElementById('checkTimeout').value),
 					NAME: document.getElementById('siteName').value,

@@ -25,8 +25,11 @@ export function generateHtml(config, path, params) {
 		jumpDelay: Number(config.JUMP_DELAY) || 0,
 		checkTimeout: Number(config.CHECK_TIMEOUT) || 3000,
 		path: path || '/',
-		params: params || ''
+		params: params || '',
+		inAppGuide: Boolean(config.INAPP_GUIDE),
+		externalUrl: config.EXTERNAL_URL || 'https://cfdl.cc'
 	};
+	const externalUrl = boot.externalUrl;
 
 	return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -215,6 +218,30 @@ export function generateHtml(config, path, params) {
 		.hint { color: var(--text-muted); font-size: 12px; text-align: center; }
 		.footer { border-top: 1px solid var(--footer-border); padding-top: 18px; font-size: 13px; color: var(--text-secondary); text-align: center; }
 		.footer a { color: var(--primary-color); text-decoration: none; font-weight: 600; }
+		body.guide-open { overflow: hidden; }
+		.browser-guide { position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center; padding: 72px 16px 28px; background: rgba(2, 6, 23, 0.62); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+		.browser-guide[hidden] { display: none; }
+		.guide-corner { position: absolute; top: 14px; right: 14px; max-width: 168px; padding: 10px 12px; border-radius: 12px; background: #fff; color: #111827; font-size: 13px; font-weight: 700; line-height: 1.45; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28); }
+		.guide-corner::before { content: ''; position: absolute; top: -7px; right: 22px; border: 7px solid transparent; border-bottom-color: #fff; border-top: 0; }
+		.guide-card { width: min(440px, 100%); border-radius: 18px; padding: 26px 22px 18px; background: var(--panel-bg); border: 1px solid var(--panel-border); box-shadow: var(--panel-shadow); text-align: center; }
+		.guide-kicker { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 10px; padding: 4px 10px; border-radius: 999px; background: rgba(16, 185, 129, 0.14); color: var(--primary-color); font-size: 12px; font-weight: 700; }
+		.guide-card h2 { font-size: 26px; line-height: 1.25; margin-bottom: 8px; }
+		.guide-card p { color: var(--text-secondary); font-size: 14px; line-height: 1.65; }
+		.guide-browsers { display: flex; justify-content: center; gap: 14px; margin: 18px 0 8px; }
+		.guide-browsers span { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 72px; font-size: 12px; font-weight: 700; }
+		.guide-mark { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; color: #fff; font-size: 18px; font-style: normal; box-shadow: 0 8px 18px rgba(15, 23, 42, 0.16); }
+		.mark-chrome { background: conic-gradient(from 200deg, #ea4335, #fbbc05, #34a853, #4285f4, #ea4335); }
+		.mark-firefox { background: linear-gradient(145deg, #ff7139, #c13bff); }
+		.mark-opera { background: linear-gradient(145deg, #ff1b2d, #9d0030); }
+		.guide-url { margin: 14px 0; padding: 13px 14px; border-radius: 12px; border: 1px dashed rgba(16, 185, 129, 0.55); background: rgba(16, 185, 129, 0.1); color: var(--primary-color); font-size: 18px; font-weight: 700; letter-spacing: 0.01em; word-break: break-all; user-select: all; -webkit-user-select: all; }
+		.guide-copy { width: 100%; border: 0; border-radius: 12px; padding: 13px 16px; background: #047857; color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+		.guide-copy.is-done { background: #065f46; }
+		.guide-tip { margin-top: 12px; font-size: 13px; }
+		.guide-continue { margin-top: 6px; border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
+		@media (min-width: 720px) {
+			.browser-guide { align-items: center; padding-top: 28px; }
+			.guide-corner { top: 22px; right: 22px; }
+		}
 		@media (max-width: 640px) {
 			.topbar { grid-template-columns: auto minmax(0, 1fr); }
 			.logo-wrapper { width: 68px; height: 68px; }
@@ -248,6 +275,23 @@ export function generateHtml(config, path, params) {
 		<p class="hint">测速在你的浏览器里进行。点已经测通的线路可以马上打开。</p>
 		<div class="footer">${config.BEIAN || ''}</div>
 	</div>
+	${boot.inAppGuide ? `<div class="browser-guide" id="browserGuide" hidden>
+		<div class="guide-corner">点右上角 <strong>···</strong><br>选择在浏览器中打开</div>
+		<div class="guide-card" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+			<div class="guide-kicker" id="guideApp">内置浏览器</div>
+			<h2 id="guideTitle">请用外部浏览器打开</h2>
+			<p>微信和 QQ 的内置浏览器无法可靠完成测速。请复制网址，用下面这些浏览器打开。</p>
+			<div class="guide-browsers" aria-label="推荐浏览器">
+				<span><i class="guide-mark mark-chrome">C</i>Chrome</span>
+				<span><i class="guide-mark mark-firefox">F</i>Firefox</span>
+				<span><i class="guide-mark mark-opera">O</i>Opera</span>
+			</div>
+			<div class="guide-url" id="guideUrl">${escapeHtml(externalUrl)}</div>
+			<button class="guide-copy" id="copyUrl" type="button">复制网址</button>
+			<p class="guide-tip">复制后到 Chrome、Firefox 或 Opera 的地址栏粘贴。也可以用右上角菜单直接跳出。</p>
+			<button class="guide-continue" id="guideContinue" type="button">仍在当前页面继续</button>
+		</div>
+	</div>` : ''}
 	<script>
 ${clientScript(boot)}
 	</script>
@@ -447,6 +491,62 @@ function clientScript(boot) {
 			choose(candidates[0].index);
 		}
 
-		runTests();
+		function inAppName() {
+			const ua = navigator.userAgent || '';
+			if (/MicroMessenger/i.test(ua)) return /wxwork/i.test(ua) ? '企业微信' : '微信';
+			if (/\\bQQ\\/[\\d.]+/i.test(ua)) return 'QQ';
+			return '';
+		}
+
+		function showInAppGuide() {
+			if (!boot.inAppGuide) return false;
+			const name = inAppName();
+			const guide = document.getElementById('browserGuide');
+			if (!name || !guide) return false;
+			document.getElementById('guideApp').textContent = '当前在' + name + '内打开';
+			guide.hidden = false;
+			document.body.classList.add('guide-open');
+			const copyButton = document.getElementById('copyUrl');
+			copyButton.addEventListener('click', function () {
+				const text = boot.externalUrl;
+				function done() {
+					copyButton.textContent = '已复制';
+					copyButton.classList.add('is-done');
+					setTimeout(function () {
+						copyButton.textContent = '复制网址';
+						copyButton.classList.remove('is-done');
+					}, 1600);
+				}
+				function fallbackCopy() {
+					const area = document.createElement('textarea');
+					area.value = text;
+					area.setAttribute('readonly', '');
+					area.style.position = 'fixed';
+					area.style.left = '-9999px';
+					document.body.appendChild(area);
+					area.select();
+					try {
+						document.execCommand('copy');
+						done();
+					} catch (error) {
+						copyButton.textContent = '请长按上方网址复制';
+					}
+					area.remove();
+				}
+				if (navigator.clipboard && navigator.clipboard.writeText) {
+					navigator.clipboard.writeText(text).then(done).catch(fallbackCopy);
+				} else {
+					fallbackCopy();
+				}
+			});
+			document.getElementById('guideContinue').addEventListener('click', function () {
+				guide.hidden = true;
+				document.body.classList.remove('guide-open');
+				runTests();
+			});
+			return true;
+		}
+
+		if (!showInAppGuide()) runTests();
 	`;
 }
