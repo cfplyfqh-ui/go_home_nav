@@ -1,0 +1,11 @@
+name = "go-home-nav"
+main = "functions/[[path]].js"
+compatibility_date = "2025-06-21"
+keep_vars = true
+
+# 部署前执行：npx wrangler kv namespace create GATEWAY_KV
+# 把下面的 id 换成命令输出的 namespace id。preview_id 用同一条或单独的 preview namespace。
+[[kv_namespaces]]
+binding = "GATEWAY_KV"
+id = "00000000000000000000000000000000"
+preview_id = "00000000000000000000000000000000"
