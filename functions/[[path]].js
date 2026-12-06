@@ -1,6 +1,8 @@
 import {
 	CONFIG_KEY,
 	configFromEnv,
+	decodeImageDataUrl,
+	isHttpUrl,
 	loadConfig,
 	normalizeAdminPath,
 	storedConfig,
@@ -49,8 +51,7 @@ export async function handleRequest(request, env = {}) {
 		return text(config.ADS || '', 'text/plain;charset=UTF-8');
 	}
 	if (path.toLowerCase() === '/favicon.ico') {
-		if (!config.ICO) return new Response(null, { status: 204, headers: corsHeaders() });
-		return Response.redirect(config.ICO, 302);
+		return faviconResponse(config.ICO);
 	}
 	if (request.method === 'HEAD') {
 		return new Response(null, { headers: { 'content-type': 'text/html;charset=UTF-8', ...corsHeaders() } });
@@ -243,6 +244,20 @@ function text(body, contentType) {
 		headers: {
 			'content-type': contentType,
 			'cache-control': 'no-store',
+			...corsHeaders()
+		}
+	});
+}
+
+function faviconResponse(value) {
+	if (!value) return new Response(null, { status: 204, headers: corsHeaders() });
+	if (isHttpUrl(value)) return Response.redirect(value, 302);
+	const image = decodeImageDataUrl(value);
+	if (!image) return new Response(null, { status: 204, headers: corsHeaders() });
+	return new Response(image.bytes, {
+		headers: {
+			'content-type': image.type,
+			'cache-control': 'public, max-age=3600',
 			...corsHeaders()
 		}
 	});

@@ -48,6 +48,9 @@ export function sanitizeFooter(html) {
 		.slice(0, LIMITS.beian);
 }
 
+const ICON_BYTES = 512 * 1024;
+const IMAGE_DATA_URL = /^data:image\/(png|jpeg|gif|webp|x-icon|vnd\.microsoft\.icon);base64,([a-zA-Z0-9+/]+={0,2})$/;
+
 export function isHttpUrl(value) {
 	const text = String(value || '').trim();
 	if (!text || /[\s<>"'`]/.test(text)) return false;
@@ -57,6 +60,29 @@ export function isHttpUrl(value) {
 	} catch {
 		return false;
 	}
+}
+
+export function isImageDataUrl(value, maxBytes = ICON_BYTES) {
+	const match = IMAGE_DATA_URL.exec(String(value || '').trim());
+	if (!match) return false;
+	const payload = match[2];
+	const padding = payload.endsWith('==') ? 2 : payload.endsWith('=') ? 1 : 0;
+	const bytes = Math.floor(payload.length * 3 / 4) - padding;
+	return bytes > 0 && bytes <= maxBytes;
+}
+
+export function isIconValue(value) {
+	return isHttpUrl(value) || isImageDataUrl(value);
+}
+
+export function decodeImageDataUrl(value) {
+	const text = String(value || '').trim();
+	if (!isImageDataUrl(text)) return null;
+	const match = IMAGE_DATA_URL.exec(text);
+	const binary = atob(match[2]);
+	const bytes = new Uint8Array(binary.length);
+	for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+	return { type: `image/${match[1]}`, bytes };
 }
 
 export function escapeHtml(value) {
@@ -144,8 +170,13 @@ export function validateConfigInput(input) {
 		if (!isHttpUrl(route.url)) errors.push(`第 ${index + 1} 条线路需要 http 或 https 地址`);
 	});
 
-	for (const [label, value] of [['图标', source.ICO], ['Logo', source.PNG], ['爬虫反代', source.BOT_PROXY]]) {
-		if (value != null && String(value).trim() && !isHttpUrl(value)) errors.push(`${label}需要 http 或 https 地址`);
+	for (const [label, value] of [['图标', source.ICO], ['Logo', source.PNG]]) {
+		if (value != null && String(value).trim() && !isIconValue(value)) {
+			errors.push(`${label}请填写 http 或 https 地址，或上传 512KB 以内的 png、jpg、gif、webp、ico`);
+		}
+	}
+	if (source.BOT_PROXY != null && String(source.BOT_PROXY).trim() && !isHttpUrl(source.BOT_PROXY)) {
+		errors.push('爬虫反代需要 http 或 https 地址');
 	}
 	readList(source.IMG, LIMITS.images).forEach((url, index) => {
 		if (!isHttpUrl(url)) errors.push(`第 ${index + 1} 张背景图需要 http 或 https 地址`);
@@ -175,8 +206,8 @@ export function normalizeConfig(input = {}, options = {}) {
 		CHECK_TIMEOUT: clamp(source.CHECK_TIMEOUT, LIMITS.checkTimeout[0], LIMITS.checkTimeout[1], DEFAULT_CONFIG.CHECK_TIMEOUT),
 		BOT_PROXY: isHttpUrl(source.BOT_PROXY) ? stripTrailingSlash(String(source.BOT_PROXY).trim()) : '',
 		ADS: cleanText(source.ADS, LIMITS.ads),
-		ICO: isHttpUrl(source.ICO) ? String(source.ICO).trim() : '',
-		PNG: isHttpUrl(source.PNG) ? String(source.PNG).trim() : '',
+		ICO: iconValue(source.ICO),
+		PNG: iconValue(source.PNG),
 		IMG: images,
 		BEIAN: sanitizeFooter(source.BEIAN == null ? DEFAULT_CONFIG.BEIAN : source.BEIAN),
 		TITLE: cleanText(source.TITLE, LIMITS.title) || DEFAULT_CONFIG.TITLE,
@@ -280,6 +311,12 @@ function inRange(value, min, max) {
 
 function cleanText(value, max) {
 	return String(value || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, max);
+}
+
+function iconValue(value) {
+	const text = String(value || '').trim();
+	if (isHttpUrl(text) || isImageDataUrl(text)) return text;
+	return '';
 }
 
 function stripTrailingSlash(url) {

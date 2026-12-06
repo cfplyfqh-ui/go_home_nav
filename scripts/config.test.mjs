@@ -3,6 +3,8 @@ import test from 'node:test';
 import { handleRequest } from '../functions/[[path]].js';
 import {
 	configFromEnv,
+	decodeImageDataUrl,
+	isImageDataUrl,
 	joinTarget,
 	normalizeAdminPath,
 	pickBest,
@@ -14,6 +16,7 @@ import { generateHtml } from '../src/page.js';
 import { normalizeConfig } from '../src/config.js';
 
 const PASSWORD = 'secret-test';
+const TINY_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
 function memoryKv() {
 	const data = new Map();
@@ -136,6 +139,8 @@ test('未配置线路时首页说明为空，默认策略是首个可用', async
 	}), '/', '');
 	assert.match(ready, /正在寻找首个可用线路/);
 	assert.match(ready, /首个可用/);
+	assert.match(ready, /id="countdown"/);
+	assert.match(ready, /Math\.ceil\(remain \/ 1000\)/);
 });
 
 test('后台登录后可以改成择优，刷新首页会等待全部线路', async () => {
@@ -165,6 +170,9 @@ test('后台登录后可以改成择优，刷新首页会等待全部线路', as
 	assert.match(adminHtml, /首个可用即跳转/);
 	assert.match(adminHtml, /全部测完后择优/);
 	assert.match(adminHtml, /跳转时带上当前访问路径/);
+	assert.match(adminHtml, /id="icoFile"/);
+	assert.match(adminHtml, /id="pngFile"/);
+	assert.match(adminHtml, /id="save"/);
 	assert.equal(adminHtml.includes(PASSWORD), false);
 	for (const script of scriptsOf(adminHtml)) new Function(script);
 
@@ -209,6 +217,7 @@ test('后台登录后可以改成择优，刷新首页会等待全部线路', as
 	const lockedOut = await call('/admin', env);
 	const loginHtml = await lockedOut.text();
 	assert.match(loginHtml, /登录后台/);
+	assert.match(loginHtml, /class="login-page"/);
 	assert.equal(loginHtml.includes('https://fast.example'), false);
 });
 
@@ -262,6 +271,43 @@ test('没有管理密码或 KV 时给出明确错误', async () => {
 		body: { routes: [{ url: 'https://a.example', name: 'A' }] }
 	});
 	assert.equal(save.status, 503);
+});
+
+test('图标和 Logo 接受图片数据，并作为站点图标返回', async () => {
+	assert.equal(isImageDataUrl(TINY_PNG), true);
+	assert.equal(isImageDataUrl('data:image/svg+xml;base64,PHN2Zy8+'), false);
+	assert.equal(isImageDataUrl(`data:image/png;base64,${'A'.repeat(800000)}`), false);
+	const saved = validateConfigInput({
+		routes: [{ url: 'https://a.example', name: '主线路' }],
+		ICO: TINY_PNG,
+		PNG: TINY_PNG
+	});
+	assert.equal(saved.ok, true);
+	assert.equal(saved.config.ICO, TINY_PNG);
+	const decoded = decodeImageDataUrl(TINY_PNG);
+	assert.equal(decoded.type, 'image/png');
+	assert.ok(decoded.bytes.length > 8);
+
+	const env = envWith();
+	const login = await call('/admin/login', env, { method: 'POST', body: { password: PASSWORD } });
+	const cookie = cookieOf(login);
+	const save = await call('/admin/api/config', env, {
+		method: 'PUT',
+		cookie,
+		body: { routes: [{ url: 'https://a.example', name: '主线路' }], ICO: TINY_PNG, PNG: TINY_PNG }
+	});
+	assert.equal(save.status, 200);
+	const icon = await call('/favicon.ico', env);
+	assert.equal(icon.status, 200);
+	assert.equal(icon.headers.get('content-type'), 'image/png');
+	const home = await call('/', env);
+	assert.match(await home.text(), /data:image\/png;base64,/);
+
+	const rejected = validateConfigInput({
+		routes: [{ url: 'https://a.example' }],
+		PNG: 'data:text/html;base64,PGh0bWw+'
+	});
+	assert.equal(rejected.ok, false);
 });
 
 test('页面脚本不会被线路名称提前截断', () => {

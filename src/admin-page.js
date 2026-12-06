@@ -7,11 +7,11 @@ export function renderAdmin({ authed, passwordConfigured, adminPath, config, kv 
 			<p>先在 Cloudflare 设置环境变量 <code>ADMIN_PASSWORD</code>，再重新部署。本地调试可以把密码写进 <code>.dev.vars</code>。</p>
 		`);
 	}
-	if (!authed) return layout('登录后台', loginHtml(adminPath));
+	if (!authed) return layout('登录后台', loginHtml(adminPath), 'login-page');
 	return layout('线路后台', appHtml(adminPath, config, kv));
 }
 
-function layout(title, body) {
+function layout(title, body, bodyClass = '') {
 	return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -27,6 +27,8 @@ function layout(title, body) {
 		}
 		* { box-sizing: border-box; }
 		body { margin: 0; min-height: 100vh; font-family: "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif; color: var(--text); background: var(--bg); padding: 28px 16px 48px; }
+		body.login-page { min-height: 100vh; min-height: 100svh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
+		body.login-page main { width: min(420px, 100%); }
 		main { width: min(920px, 100%); margin: 0 auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
 		h1 { font-size: 28px; margin: 0 0 8px; }
 		h2 { font-size: 16px; margin: 22px 0 10px; }
@@ -42,9 +44,15 @@ function layout(title, body) {
 		.choices { display: grid; gap: 10px; }
 		.route { display: grid; grid-template-columns: minmax(120px, 180px) minmax(0, 1fr) auto auto auto; gap: 8px; margin-bottom: 8px; }
 		.actions, .row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-		button { border: 0; border-radius: 8px; padding: 10px 14px; background: #111827; color: white; cursor: pointer; }
+		button { border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 14px; background: #111827; color: white; cursor: pointer; }
 		button.secondary { background: transparent; color: inherit; border: 1px solid var(--line); }
-		button.danger { background: var(--danger-bg); color: var(--danger); }
+		button.danger { background: var(--danger-bg); color: var(--danger); border-color: transparent; }
+		#save { border: 1px solid #a7f3d0; background: #047857; color: #fff; }
+		.asset { display: grid; gap: 8px; }
+		.asset-label { font-size: 14px; font-weight: 600; }
+		.asset-row { display: flex; gap: 8px; align-items: center; }
+		.thumb { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; border: 1px solid var(--line); background: rgba(0,0,0,.12); flex: none; }
+		label.file-btn { display: inline-flex; align-items: center; width: auto; margin: 0; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; cursor: pointer; font-weight: 500; }
 		.status { min-height: 1.4em; font-weight: 700; }
 		.status.ok { color: var(--green); }
 		.status.bad { color: var(--danger); }
@@ -54,7 +62,7 @@ function layout(title, body) {
 		@media (max-width: 720px) { .grid, .route { grid-template-columns: 1fr; } }
 	</style>
 </head>
-<body>
+<body${bodyClass ? ` class="${escapeHtml(bodyClass)}"` : ''}>
 	<main>
 		${body}
 	</main>
@@ -151,9 +159,30 @@ function appHtml(adminPath, config, kv) {
 		<div class="actions"><button type="button" class="secondary" id="addRoute">添加线路</button></div>
 		<h2>页面</h2>
 		<div class="grid">
-			<label>图标地址<input id="ico" type="url" placeholder="https://example.com/favicon.ico"></label>
-			<label>Logo 地址<input id="png" type="url" placeholder="https://example.com/logo.png"></label>
+			<div class="asset">
+				<span class="asset-label">图标</span>
+				<div class="asset-row">
+					<img id="icoPreview" class="thumb" alt="" hidden>
+					<input id="ico" type="url" placeholder="https://example.com/favicon.ico">
+				</div>
+				<div class="actions">
+					<label class="file-btn">上传<input id="icoFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/x-icon,image/vnd.microsoft.icon,.ico" hidden></label>
+					<button type="button" class="secondary" id="icoClear">清除</button>
+				</div>
+			</div>
+			<div class="asset">
+				<span class="asset-label">Logo</span>
+				<div class="asset-row">
+					<img id="pngPreview" class="thumb" alt="" hidden>
+					<input id="png" type="url" placeholder="https://example.com/logo.png">
+				</div>
+				<div class="actions">
+					<label class="file-btn">上传<input id="pngFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/x-icon,image/vnd.microsoft.icon,.ico" hidden></label>
+					<button type="button" class="secondary" id="pngClear">清除</button>
+				</div>
+			</div>
 		</div>
+		<p class="note">图标和 Logo 可以填网址，也可以直接上传。支持 png、jpg、gif、webp、ico，单张不超过 512KB。上传的图片保存在配置里。</p>
 		<label>背景图，每行一个地址<textarea id="images"></textarea></label>
 		<label>页脚 HTML<textarea id="beian"></textarea></label>
 		<h2>高级</h2>
@@ -187,12 +216,72 @@ function appHtml(adminPath, config, kv) {
 			document.getElementById('checkTimeout').value = boot.config.checkTimeout;
 			document.getElementById('siteName').value = boot.config.name || '';
 			document.getElementById('siteTitle').value = boot.config.title || '';
-			document.getElementById('ico').value = boot.config.ico || '';
-			document.getElementById('png').value = boot.config.png || '';
+			const icoValue = bindImage('ico', boot.config.ico || '');
+			const pngValue = bindImage('png', boot.config.png || '');
 			document.getElementById('images').value = (boot.config.images || []).join('\\n');
 			document.getElementById('beian').value = boot.config.beian || '';
 			document.getElementById('botProxy').value = boot.config.botProxy || '';
 			document.getElementById('ads').value = boot.config.ads || '';
+
+			function bindImage(id, initial) {
+				const input = document.getElementById(id);
+				const file = document.getElementById(id + 'File');
+				const preview = document.getElementById(id + 'Preview');
+				const clear = document.getElementById(id + 'Clear');
+				let value = initial || '';
+				function render() {
+					const uploaded = value.indexOf('data:image/') === 0;
+					if (document.activeElement !== input) input.value = uploaded ? '' : value;
+					input.placeholder = uploaded ? '已上传图片' : input.getAttribute('data-placeholder');
+					if (value) {
+						preview.hidden = false;
+						preview.src = value;
+					} else {
+						preview.hidden = true;
+						preview.removeAttribute('src');
+					}
+				}
+				input.setAttribute('data-placeholder', input.placeholder);
+				input.addEventListener('input', function () {
+					value = input.value.trim();
+					if (value) {
+						preview.hidden = false;
+						preview.src = value;
+					} else {
+						preview.hidden = true;
+						preview.removeAttribute('src');
+					}
+				});
+				file.addEventListener('change', function () {
+					const picked = file.files && file.files[0];
+					file.value = '';
+					if (!picked) return;
+					const name = String(picked.name || '').toLowerCase();
+					const type = String(picked.type || '').toLowerCase();
+					const allowed = type === 'image/png' || type === 'image/jpeg' || type === 'image/gif' || type === 'image/webp' || type === 'image/x-icon' || type === 'image/vnd.microsoft.icon' || (!type && /\\.ico$/.test(name));
+					if (!allowed) { show('只支持 png、jpg、gif、webp、ico', false); return; }
+					if (picked.size > 512 * 1024) { show('图片不能超过 512KB', false); return; }
+					const reader = new FileReader();
+					reader.onload = function () {
+						value = String(reader.result || '');
+						input.value = '';
+						render();
+						show('图片已读入，点保存后生效。', true);
+					};
+					reader.onerror = function () { show('读取图片失败', false); };
+					reader.readAsDataURL(picked);
+				});
+				clear.addEventListener('click', function () {
+					value = '';
+					input.value = '';
+					render();
+				});
+				render();
+				return function () {
+					const typed = input.value.trim();
+					return typed || value;
+				};
+			}
 
 			function field(type, value, placeholder, fieldName) {
 				const input = document.createElement('input');
@@ -277,8 +366,8 @@ function appHtml(adminPath, config, kv) {
 					CHECK_TIMEOUT: Number(document.getElementById('checkTimeout').value),
 					NAME: document.getElementById('siteName').value,
 					TITLE: document.getElementById('siteTitle').value,
-					ICO: document.getElementById('ico').value,
-					PNG: document.getElementById('png').value,
+					ICO: icoValue(),
+					PNG: pngValue(),
 					IMG: document.getElementById('images').value.split(/\\n+/).map(function (item) { return item.trim(); }).filter(Boolean),
 					BEIAN: document.getElementById('beian').value,
 					BOT_PROXY: document.getElementById('botProxy').value,

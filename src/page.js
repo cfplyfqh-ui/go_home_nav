@@ -178,8 +178,11 @@ export function generateHtml(config, path, params) {
 		}
 		@keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: none; opacity: 1; } }
 		.topbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 18px; align-items: center; }
-		.logo-wrapper { position: relative; width: 84px; height: 84px; }
+		.logo-wrapper { position: relative; width: 84px; height: 84px; border-radius: 50%; background: #10b981; }
 		.logo { width: 100%; height: 100%; border-radius: 50%; border: 4px solid var(--avatar-border); object-fit: cover; box-shadow: var(--avatar-shadow); background: #10b981; }
+		.countdown { position: absolute; inset: 0; z-index: 2; display: none; align-items: center; justify-content: center; color: #fff; font-size: 34px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; pointer-events: none; }
+		.logo-wrapper.is-counting .countdown { display: flex; }
+		.logo-wrapper.is-counting .logo { opacity: 0; }
 		.status-ring { position: absolute; inset: -7px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--ring-primary); border-right-color: var(--ring-accent); opacity: 0; }
 		.logo-wrapper.is-logo-ready .status-ring { animation: spin 2s linear infinite; opacity: 1; }
 		@keyframes spin { to { transform: rotate(360deg); } }
@@ -215,6 +218,7 @@ export function generateHtml(config, path, params) {
 		@media (max-width: 640px) {
 			.topbar { grid-template-columns: auto minmax(0, 1fr); }
 			.logo-wrapper { width: 68px; height: 68px; }
+			.countdown { font-size: 28px; }
 			h1 { font-size: 26px; }
 			.summary-badge { grid-column: 1 / -1; justify-self: stretch; }
 			.url-item { grid-template-columns: minmax(0, 1fr); }
@@ -228,6 +232,7 @@ export function generateHtml(config, path, params) {
 			<div class="logo-wrapper">
 				<div class="status-ring"></div>
 				<img class="logo" src="${escapeHtml(avatar)}" alt="${escapeHtml(config.NAME)}">
+				<div class="countdown" id="countdown" aria-live="polite"></div>
 			</div>
 			<div>
 				<div class="eyebrow">${escapeHtml(config.NAME)}</div>
@@ -350,6 +355,23 @@ function clientScript(boot) {
 			else el.classList.add('latency-poor');
 		}
 
+		function startCountdown() {
+			const wait = Math.max(0, Number(boot.jumpDelay) || 0);
+			const el = document.getElementById('countdown');
+			if (!el || wait <= 0) return;
+			const end = Date.now() + wait;
+			logoWrapper.classList.add('is-counting');
+			function tick() {
+				const remain = end - Date.now();
+				el.textContent = String(Math.max(0, Math.ceil(remain / 1000)));
+			}
+			tick();
+			const timer = setInterval(function () {
+				tick();
+				if (Date.now() >= end) clearInterval(timer);
+			}, 200);
+		}
+
 		function choose(index) {
 			const route = boot.routes[index];
 			const item = document.getElementById('item-' + index);
@@ -363,6 +385,7 @@ function clientScript(boot) {
 			const label = route.name || ('线路 ' + (index + 1));
 			setSubtitle('即将跳转至：' + label, 'is-success');
 			setSummary(boot.routeMode === 'best' ? '最快线路' : '命中线路', false);
+			startCountdown();
 			setTimeout(function () { go(targetOf(route.url)); }, boot.jumpDelay);
 		}
 
